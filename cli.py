@@ -2,6 +2,9 @@
 import argparse
 import json
 import pathlib
+import time
+from time import sleep
+
 from analyzer import validate_logfile_path, run
 
 
@@ -63,6 +66,11 @@ def cli(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=pathlib.Path, help="Write report to a file instead of stdout")
     parser.add_argument("--fail-on-find", action="store_true",
                         help="Exit with code 3 if any incidents are detected (useful in CI)")
+    parser.add_argument("--follow", action="store_true",
+                        help="Follow the file and print incidents live (tail -f)")
+    parser.add_argument("--start-at-beginning", action="store_true",
+                        help="In --follow, start reading from beginning instead of end")
+
     args = parser.parse_args(argv)
 
     # Validate path early
@@ -83,6 +91,18 @@ def cli(argv: list[str] | None = None) -> int:
         return 2
 
     print(f"[OK] Opened: {datapath} | lines: {lines} | window: {args.window}s")
+
+    if args.follow:
+        print("[INFO] Live mode: following the file and printing incidents as they happen.")
+        # dla czytelności w trybie live ignorujemy --out text; jeśli chcesz NDJSON, łatwo dodać
+        from analyzer import run_streaming
+        run_streaming(
+            datapath,
+            args.window,
+            follow=True,
+            start_at_end=not args.start_at_beginning,
+        )
+        return 0
 
     # Analyze
     incidents = run(datapath, args.window)
